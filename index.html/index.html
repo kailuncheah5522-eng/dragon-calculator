@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>龙头波段计算器 - 弘历至尊版</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Noto+Sans+SC:wght@400;700&family=Cinzel:wght@900&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        homily: '#e60012',   // 弘历红
+                        dark: '#020617',     // 极夜黑
+                        panel: '#0f172a',
+                        blue: '#3b82f6',
+                        gold: '#fbbf24',
+                    },
+                    fontFamily: {
+                        sans: ['Noto Sans SC', 'sans-serif'],
+                        logo: ['Cinzel', 'serif'],
+                        tech: ['Orbitron', 'sans-serif'],
+                    },
+                    animation: {
+                        'pulse-fast': 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+                        'spin-slow': 'spin 12s linear infinite',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style type="text/tailwindcss">
+        @layer utilities {
+            body { background-color: #020617; color: #e2e8f0; overflow-x: hidden; }
+            
+            /* 粒子画布层 */
+            #particles-canvas {
+                position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 0;
+                background: radial-gradient(circle at center, #0f172a 0%, #000000 100%);
+            }
+
+            /* 玻璃卡片 */
+            .glass-card {
+                background: rgba(15, 23, 42, 0.85);
+                backdrop-filter: blur(20px);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                box-shadow: 0 0 50px rgba(230, 0, 18, 0.15);
+            }
+
+            /* 登录框流光特效 */
+            .login-border-animate { position: relative; overflow: hidden; }
+            .login-border-animate::before {
+                content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+                background: conic-gradient(transparent, transparent, transparent, #e60012);
+                animation: rotate 4s linear infinite; z-index: -1;
+            }
+            .login-inner { background: #020617; position: absolute; inset: 2px; border-radius: 1rem; z-index: 0; }
+            @keyframes rotate { 100% { transform: rotate(360deg); } }
+
+            /* 输入框 */
+            .input-box {
+                background: rgba(255, 255, 255, 0.05);
+                border: 1px solid rgba(255, 255, 255, 0.1);
+                transition: all 0.3s;
+            }
+            .input-box:focus {
+                border-color: #e60012; background: rgba(230, 0, 18, 0.05);
+                box-shadow: 0 0 15px rgba(230, 0, 18, 0.4);
+            }
+
+            .reveal-panel { max-height: 0; opacity: 0; overflow: hidden; transition: all 0.5s; }
+            .group:hover .reveal-panel { max-height: 300px; opacity: 1; }
+            .typing-cursor::after { content: '|'; animation: blink 0.8s infinite; color: #e60012; }
+            @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+            ::-webkit-scrollbar { width: 0px; }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="particles-canvas"></canvas>
+
+    <div id="login-screen" class="fixed inset-0 z-[100] flex items-center justify-center transition-all duration-700">
+        <div class="w-full max-w-sm h-[500px] login-border-animate rounded-2xl shadow-2xl relative flex items-center justify-center">
+            <div class="login-inner rounded-2xl flex flex-col items-center justify-center p-8 w-full h-full bg-[#050b14]/95 backdrop-blur-xl">
+                
+                <div class="mb-8 relative group">
+                    <div class="absolute inset-0 bg-homily blur-[40px] opacity-20 group-hover:opacity-40 transition-opacity animate-pulse-fast"></div>
+                    <div class="w-24 h-24 bg-white rounded-xl flex items-center justify-center shadow-2xl relative z-10 transform rotate-3 group-hover:rotate-0 transition-transform duration-500">
+                        <span class="text-homily text-7xl font-logo italic pr-1 pt-1 font-black">H</span>
+                    </div>
+                </div>
+
+                <h1 class="text-2xl font-bold text-white tracking-[0.2em] font-tech mb-2 text-center">龙头波段计算器</h1>
+                <div class="flex items-center gap-2 mb-8 opacity-60">
+                    <div class="w-16 h-[1px] bg-gradient-to-r from-transparent via-homily to-transparent"></div>
+                    <p class="text-[10px] text-slate-400 uppercase tracking-widest">Homily Quantitative</p>
+                    <div class="w-16 h-[1px] bg-gradient-to-r from-transparent via-homily to-transparent"></div>
+                </div>
+
+                <form id="login-form" class="w-full space-y-5 relative z-10">
+                    <div class="relative group">
+                        <i class="fas fa-user absolute left-4 top-3.5 text-slate-500 text-xs group-focus-within:text-homily transition-colors"></i>
+                        <input type="text" id="login-id" class="input-box w-full py-3 pl-10 rounded-lg text-white outline-none font-mono text-sm placeholder-slate-600" placeholder="ID">
+                    </div>
+                    <div class="relative group">
+                        <i class="fas fa-lock absolute left-4 top-3.5 text-slate-500 text-xs group-focus-within:text-homily transition-colors"></i>
+                        <input type="password" id="login-pw" class="input-box w-full py-3 pl-10 rounded-lg text-white outline-none font-mono text-sm placeholder-slate-600" placeholder="PW">
+                    </div>
+                    <button type="submit" class="w-full py-3.5 mt-4 bg-gradient-to-r from-homily to-red-900 rounded-lg text-white font-bold tracking-widest hover:brightness-110 hover:shadow-[0_0_25px_rgba(230,0,18,0.5)] transition-all duration-300 transform active:scale-[0.98]">
+                        ENTER SYSTEM
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div id="app-screen" class="hidden min-h-screen flex flex-col opacity-0 transition-opacity duration-700 relative z-10">
+        
+        <header class="glass-card sticky top-0 z-40 border-b-0 rounded-none border-x-0 border-t-0">
+            <div class="max-w-[1600px] mx-auto px-6 h-16 flex items-center justify-between">
+                <div class="flex items-center gap-3">
+                    <div class="w-8 h-8 bg-white rounded flex items-center justify-center shadow-[0_0_15px_rgba(255,255,255,0.3)]">
+                        <span class="text-homily text-2xl font-logo italic font-black pt-1 pr-1">H</span>
+                    </div>
+                    <span class="font-bold text-lg tracking-wide text-white font-tech">龙头波段计算器</span>
+                </div>
+                <div class="flex items-center gap-4">
+                    <div class="px-3 py-1 bg-white/5 rounded-full border border-white/10 flex items-center gap-2">
+                        <i class="fas fa-signal text-green-500 text-xs animate-pulse"></i>
+                        <span class="text-xs text-slate-400 font-mono">ID: <span id="current-user-display" class="text-homily font-bold">GUEST</span></span>
+                    </div>
+                    <button id="admin-btn" class="hidden text-slate-400 hover:text-homily p-2" title="用户管理"><i class="fas fa-users-cog"></i></button>
+                    <button onclick="logout()" class="text-slate-400 hover:text-white p-2"><i class="fas fa-power-off"></i></button>
+                </div>
+            </div>
+        </header>
+
+        <main class="flex-grow max-w-[1600px] mx-auto p-4 md:p-6 w-full">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="glass-card rounded-2xl p-6 relative group overflow-hidden border border-white/10">
+                        <div class="flex justify-between items-center mb-4 relative z-10">
+                            <h2 class="text-homily font-bold text-sm border-l-4 border-homily pl-2 uppercase tracking-wide">核心模型结构</h2>
+                            <i class="fas fa-info-circle text-slate-500 cursor-pointer hover:text-white transition-colors" onclick="document.getElementById('theory-modal').classList.remove('hidden')"></i>
+                        </div>
+                        <div class="bg-[#020617]/60 rounded-lg p-4 border border-white/10 relative z-10">
+                            <svg viewBox="0 0 300 150" class="w-full h-auto drop-shadow-2xl">
+                                <defs><linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="0%"><stop offset="0%" stop-color="#3b82f6"/><stop offset="50%" stop-color="#e60012"/><stop offset="100%" stop-color="#fbbf24"/></linearGradient></defs>
+                                <path d="M0 140 L300 140" stroke="#334155" stroke-width="1"/>
+                                <path d="M 30 120 Q 70 60 100 30 Q 130 90 160 90 Q 220 50 280 10" stroke="url(#lineGrad)" stroke-width="3" fill="none" stroke-linecap="round"/>
+                                <circle cx="30" cy="120" r="4" fill="#020617" stroke="#3b82f6" stroke-width="2"/><text x="30" y="142" fill="#64748b" font-size="10" text-anchor="middle">A</text>
+                                <circle cx="100" cy="30" r="4" fill="#020617" stroke="#e60012" stroke-width="2"/><text x="100" y="20" fill="#64748b" font-size="10" text-anchor="middle">B</text>
+                                <circle cx="160" cy="90" r="4" fill="#020617" stroke="#3b82f6" stroke-width="2"/><text x="160" y="112" fill="#64748b" font-size="10" text-anchor="middle">C</text>
+                                <circle cx="280" cy="10" r="4" fill="#020617" stroke="#fbbf24" stroke-width="2"/><text x="280" y="142" fill="#64748b" font-size="10" text-anchor="middle">D</text>
+                            </svg>
+                        </div>
+                    </div>
+
+                    <div class="glass-card rounded-2xl p-6 border border-white/10 relative overflow-hidden">
+                        <div class="absolute -right-10 -bottom-10 w-40 h-40 bg-homily/10 rounded-full blur-3xl"></div>
+                        <h2 class="text-homily font-bold text-sm mb-6 flex items-center border-l-4 border-homily pl-2 uppercase relative z-10">数据录入</h2>
+                        <div class="space-y-5 relative z-10">
+                            <div class="group">
+                                <label class="text-xs text-slate-500 mb-1 block group-focus-within:text-blue transition-colors font-bold">A点价格 (底分型)</label>
+                                <input type="number" id="input-a" step="0.01" class="w-full py-3 px-4 rounded-lg input-box text-white font-mono text-lg font-bold outline-none" placeholder="0.00">
+                            </div>
+                            <div class="group">
+                                <label class="text-xs text-slate-500 mb-1 block group-focus-within:text-homily transition-colors font-bold">B点价格 (顶分型)</label>
+                                <input type="number" id="input-b" step="0.01" class="w-full py-3 px-4 rounded-lg input-box text-white font-mono text-lg font-bold outline-none" placeholder="0.00">
+                            </div>
+                            <button onclick="calculate()" class="w-full py-4 mt-2 bg-gradient-to-r from-homily to-red-800 text-white rounded-lg font-bold hover:shadow-[0_0_20px_rgba(230,0,18,0.4)] flex items-center justify-center gap-2 active:scale-[0.98] transition-all group border border-white/10">
+                                <i class="fas fa-microchip group-hover:rotate-12 transition-transform"></i> 开始智能分析
+                            </button>
+                        </div>
+                    </div>
+                </div>
+<div class="lg:col-span-8 space-y-6">
+                    
+                    <div class="glass-card rounded-2xl p-6 h-[480px] flex flex-col relative overflow-hidden border-t border-blue/30 shadow-2xl">
+                        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 opacity-[0.02] pointer-events-none select-none">
+                            <span class="text-[250px] font-logo italic font-black text-white">H</span>
+                        </div>
+                        <div class="flex justify-between items-start mb-2 z-10">
+                            <h2 class="text-white font-bold text-sm border-l-4 border-blue pl-2 uppercase tracking-wide">趋势预测沙盘</h2>
+                            <div class="text-[10px] text-slate-500 border border-white/10 px-3 py-1 rounded-full bg-[#020617] flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-homily animate-pulse"></span>路径: A → B → C → D
+                            </div>
+                        </div>
+                        <div class="flex-1 w-full relative z-10">
+                            <canvas id="mainChart"></canvas>
+                            <div id="chart-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-600 pointer-events-none">
+                                <div class="w-16 h-16 rounded-full border-2 border-slate-700 flex items-center justify-center mb-4 bg-white/5"><i class="fas fa-chart-area text-3xl opacity-30"></i></div>
+                                <p class="text-sm font-mono opacity-50">等待输入数据...</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="glass-card rounded-2xl p-6 border-t-2 border-blue group hover:bg-[#1a233a] transition-colors duration-500">
+                            <div class="flex justify-between items-center mb-4"><h3 class="text-blue font-bold flex items-center gap-2"><i class="fas fa-arrow-down"></i> 回调买点 (C)</h3><span class="text-[10px] text-slate-400 bg-blue/10 px-2 py-1 rounded border border-blue/20">支撑区</span></div>
+                            <div class="bg-[#020617]/50 p-4 rounded-xl border border-white/5 flex justify-between items-center shadow-inner"><span class="text-slate-400 text-xs">C1 【肯定到】</span><span id="val-c1" class="text-2xl font-mono text-white font-bold">--</span></div>
+                            <div class="text-center mt-3 group-hover:hidden animate-pulse"><span class="text-[10px] text-slate-600">▼ 悬停查看更多</span></div>
+                            <div class="reveal-panel mt-2 space-y-2">
+                                <div class="flex justify-between px-4 py-2 bg-[#020617]/50 rounded border border-white/5"><span class="text-slate-500 text-xs">C2 【可能到】</span><span id="val-c2" class="font-mono text-blue">--</span></div>
+                                <div class="flex justify-between px-4 py-2 bg-[#020617]/50 rounded border border-white/5"><span class="text-slate-500 text-xs">C3 【也许到】</span><span id="val-c3" class="font-mono text-blue">--</span></div>
+                            </div>
+                        </div>
+                        <div class="glass-card rounded-2xl p-6 border-t-2 border-homily">
+                            <div class="flex justify-between items-center mb-4"><h3 class="text-homily font-bold flex items-center gap-2"><i class="fas fa-arrow-up"></i> 拉升目标 (D)</h3><span class="text-[10px] text-slate-400 bg-homily/10 px-2 py-1 rounded border border-homily/20">止盈区</span></div>
+                            <div class="grid grid-cols-2 gap-3 mb-3">
+                                <div class="bg-[#020617]/50 p-2 rounded text-center border border-white/5"><div class="text-[10px] text-slate-500">D1 必须到</div><div id="val-d1" class="text-slate-200 font-mono font-bold">--</div></div>
+                                <div class="bg-[#020617]/50 p-2 rounded text-center border border-white/5"><div class="text-[10px] text-slate-500">D2 目标1</div><div id="val-d2" class="text-slate-200 font-mono font-bold">--</div></div>
+                                <div class="bg-[#020617]/50 p-2 rounded text-center border border-white/5"><div class="text-[10px] text-slate-500">D3 目标2</div><div id="val-d3" class="text-slate-200 font-mono font-bold">--</div></div>
+                                <div class="bg-[#020617]/50 p-2 rounded text-center border border-white/5"><div class="text-[10px] text-slate-500">D4 目标3</div><div id="val-d4" class="text-slate-200 font-mono font-bold">--</div></div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-3">
+                                <div class="bg-gradient-to-br from-gold/10 to-transparent p-2 rounded text-center border border-gold/20"><div class="text-[10px] text-gold font-bold">🐂 牛股 (D5)</div><div id="val-d5" class="text-gold font-mono font-bold">--</div></div>
+                                <div class="bg-gradient-to-br from-purple-500/10 to-transparent p-2 rounded text-center border border-purple-500/20"><div class="text-[10px] text-purple-400 font-bold">👹 妖股 (D6)</div><div id="val-d6" class="text-purple-400 font-mono font-bold">--</div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="ai-section" class="glass-card rounded-2xl p-6 border border-homily/30 relative hidden mt-4">
+                        <div class="absolute top-0 left-0 bg-homily text-white text-[10px] px-3 py-1 rounded-br-lg font-bold flex items-center gap-2"><i class="fas fa-robot"></i> AI 分析总结</div>
+                        <div class="mt-6">
+                            <div id="ai-loading" class="space-y-2">
+                                <div class="text-xs text-homily font-mono animate-pulse flex items-center gap-2"><i class="fas fa-circle-notch fa-spin"></i> 正在生成波段报告...</div>
+                                <div class="h-0.5 bg-gradient-to-r from-transparent via-homily to-transparent w-1/3 animate-float"></div>
+                            </div>
+                            <div id="ai-content" class="text-sm text-slate-300 leading-relaxed hidden typing-cursor"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+        <footer class="border-t border-white/5 mt-auto py-6 text-center bg-[#020617]/80 backdrop-blur-sm"><p class="text-[10px] text-slate-600 font-mono">© 2025 龙头波段计算器 | Homily Software Inc.</p></footer>
+    </div>
+
+    <div id="admin-modal" class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/80 backdrop-blur-sm">
+        <div class="glass-card w-80 p-6 rounded-xl border border-homily/30 shadow-2xl relative animate-float">
+            <div class="flex justify-between items-center mb-4 border-b border-white/10 pb-2"><h3 class="text-homily font-bold">用户权限管理</h3><button onclick="document.getElementById('admin-modal').classList.add('hidden')" class="text-slate-500 hover:text-white"><i class="fas fa-times"></i></button></div>
+            <div class="space-y-3">
+                <input id="new-u" placeholder="新用户名" class="w-full bg-[#020617] p-2 text-sm border border-slate-700 rounded text-white outline-none focus:border-homily">
+                <input id="new-p" placeholder="设置密码" class="w-full bg-[#020617] p-2 text-sm border border-slate-700 rounded text-white outline-none focus:border-homily">
+                <button onclick="addUser()" class="w-full bg-homily/20 text-homily border border-homily/50 py-1.5 rounded text-sm hover:bg-homily hover:text-white transition-all font-bold">添加授权用户</button>
+            </div>
+            <div class="mt-4"><div class="text-[10px] text-slate-500 mb-2 uppercase border-b border-slate-800 pb-1">已授权用户列表</div><div id="user-list" class="max-h-32 overflow-y-auto text-xs space-y-1 custom-scrollbar"></div></div>
+        </div>
+    </div>
+
+    <div id="theory-modal" class="hidden fixed inset-0 z-[150] flex items-center justify-center bg-black/90 backdrop-blur-sm px-4">
+        <div class="glass-card w-full max-w-lg rounded-xl p-8 relative border border-homily/20 animate-float">
+            <button onclick="document.getElementById('theory-modal').classList.add('hidden')" class="absolute top-4 right-4 text-slate-500 hover:text-white"><i class="fas fa-times"></i></button>
+            <h3 class="text-lg font-bold text-homily mb-6 border-b border-white/10 pb-4">模型操盘逻辑</h3>
+            <div class="space-y-6 text-sm text-slate-300">
+                <div class="flex gap-4"><div class="w-8 h-8 rounded bg-blue/20 flex items-center justify-center text-blue font-bold shrink-0">1</div><div><h4 class="text-blue font-bold mb-1">主力建仓 (A→B)</h4><p class="text-xs text-slate-400">主力资金进场，拉升股价脱离底部成本区。</p></div></div>
+                <div class="flex gap-4"><div class="w-8 h-8 rounded bg-homily/20 flex items-center justify-center text-homily font-bold shrink-0">2</div><div><h4 class="text-homily font-bold mb-1">洗盘黄金坑 (B→C)</h4><p class="text-xs text-slate-400">主力刻意打压，回踩支撑位(C点)是绝佳买点。</p></div></div>
+                <div class="flex gap-4"><div class="w-8 h-8 rounded bg-gold/20 flex items-center justify-center text-gold font-bold shrink-0">3</div><div><h4 class="text-gold font-bold mb-1">主升浪爆发 (C→D)</h4><p class="text-xs text-slate-400">筹码锁定后，主升浪开启，按目标位分批止盈。</p></div></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 1. 粒子背景 ---
+        const canvas = document.getElementById('particles-canvas');
+        const ctx = canvas.getContext('2d');
+        let particles = [];
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+        class Particle {
+            constructor() { 
+                this.x = Math.random() * canvas.width; this.y = Math.random() * canvas.height; 
+                this.vx = (Math.random() - 0.5) * 1; this.vy = (Math.random() - 0.5) * 1; 
+                this.size = Math.random() * 2 + 0.5; this.color = Math.random() > 0.5 ? 'rgba(230,0,18,0.7)' : 'rgba(59,130,246,0.7)'; 
+            }
+            update() { this.x += this.vx; this.y += this.vy; if(this.x<0||this.x>canvas.width)this.vx*=-1; if(this.y<0||this.y>canvas.height)this.vy*=-1; }
+            draw() { ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fillStyle = this.color; ctx.fill(); }
+        }
+        function init() { particles = []; for(let i=0;i<100;i++) particles.push(new Particle()); }
+        function animate() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => { p.update(); p.draw(); });
+            particles.forEach((a, i) => {
+                particles.slice(i + 1).forEach(b => {
+                    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+                    if (dist < 130) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.strokeStyle = `rgba(255, 255, 255, ${0.15 - dist/1000})`; ctx.lineWidth = 0.5; ctx.stroke(); }
+                });
+            });
+            requestAnimationFrame(animate);
+        }
+        init(); animate();
+
+        // --- 2. 核心逻辑 ---
+        Chart.register(ChartDataLabels);
+        const DB_KEY = 'homily_db_final_d1fix';
+        const defaultDB = { 'admin':'admin888', 'guest':'123654' };
+        if(!localStorage.getItem(DB_KEY)) localStorage.setItem(DB_KEY, JSON.stringify(defaultDB));
+        
+        let chartInstance = null;
+
+        // Login
+        document.getElementById('login-form').addEventListener('submit', function(e){
+            e.preventDefault();
+            const u = document.getElementById('login-id').value.trim();
+            const p = document.getElementById('login-pw').value.trim();
+            const db = JSON.parse(localStorage.getItem(DB_KEY));
+            if(db[u] && db[u] === p) {
+                document.getElementById('login-screen').classList.add('hidden');
+                document.getElementById('app-screen').classList.remove('hidden');
+                setTimeout(() => document.getElementById('app-screen').style.opacity = '1', 100);
+                document.getElementById('current-user-display').textContent = u.toUpperCase();
+                if(u === 'admin') document.getElementById('admin-btn').classList.remove('hidden');
+            } else { alert("账号或密码错误"); }
+        });
+        window.logout = function() { location.reload(); };
+
+        // Admin
+        document.getElementById('admin-btn').onclick = function() { document.getElementById('admin-modal').classList.remove('hidden'); renderUsers(); };
+        function renderUsers() {
+            const db = JSON.parse(localStorage.getItem(DB_KEY));
+            document.getElementById('user-list').innerHTML = Object.keys(db).map(k => `<div class="flex justify-between items-center bg-[#020617] p-2 rounded border border-white/5"><span class="text-slate-300 font-mono">${k}</span>${k !== 'admin' ? `<i class="fas fa-trash text-red-500 cursor-pointer hover:text-red-400" onclick="delUser('${k}')"></i>` : '<i class="fas fa-shield-alt text-gold text-[10px]"></i>'}</div>`).join('');
+        }
+        window.addUser = function() {
+            const u = document.getElementById('new-u').value.trim(); const p = document.getElementById('new-p').value.trim();
+            if(!u || !p) return alert("请填写完整");
+            const db = JSON.parse(localStorage.getItem(DB_KEY));
+            if(db[u]) return alert("用户已存在");
+            db[u] = p; localStorage.setItem(DB_KEY, JSON.stringify(db)); renderUsers();
+            document.getElementById('new-u').value = ''; document.getElementById('new-p').value = '';
+        };
+        window.delUser = function(u) { if(confirm(`删除用户 ${u}?`)) { const db = JSON.parse(localStorage.getItem(DB_KEY)); delete db[u]; localStorage.setItem(DB_KEY, JSON.stringify(db)); renderUsers(); } };
+
+        // Calculate (修正版)
+        window.calculate = function() {
+            const A = parseFloat(document.getElementById('input-a').value);
+            const B = parseFloat(document.getElementById('input-b').value);
+            if(isNaN(A) || isNaN(B) || A >= B) return alert('B点价格必须大于A点');
+
+            const diff = B - A;
+            
+            // C段计算
+            const c1 = B - (diff * 0.5); // C1 改为 0.5
+            const c3 = B - (diff * 0.886);
+            const val75 = B - (diff * 0.75);
+            const c2 = (c1 + val75) / 2; // C2 复合公式
+
+            // D段计算 (修正 D1 = A + ...)
+            const d1 = A + (diff * 2.236); // Base A
+            const d2 = A + (diff * 3.236); // Base A
+            const d4 = B + (diff * 3.236); // Base B
+            const d3 = (d2 + d4) / 2;
+            const d5 = d3 * 1.57;
+            const d6 = d4 * 1.57;
+
+            const res = { c1, c2, c3, d1, d2, d3, d4, d5, d6 };
+
+            ['c1','c2','c3','d1','d2','d3','d4','d5','d6'].forEach(k => { 
+                const el = document.getElementById('val-'+k); if(el) el.textContent = res[k].toFixed(2); 
+            });
+            renderChart(A, B, res.c1, res.d1);
+            triggerAI(A, B, res);
+        };
+
+        // Chart
+        function renderChart(A, B, C, D) {
+            document.getElementById('chart-placeholder').classList.add('hidden');
+            const ctx = document.getElementById('mainChart').getContext('2d');
+            if(chartInstance) chartInstance.destroy();
+            const gradient = ctx.createLinearGradient(0, 0, 800, 0);
+            gradient.addColorStop(0, '#3b82f6'); gradient.addColorStop(0.5, '#e60012'); gradient.addColorStop(1, '#fbbf24');
+
+            chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['A', 'B', 'C', 'D'],
+                    datasets: [{
+                        data: [A, B, C, D], borderColor: gradient, borderWidth: 4, tension: 0.4,
+                        pointBackgroundColor: '#020617', pointBorderColor: '#fff', pointBorderWidth: 2, pointRadius: 6, fill: false
+                    }]
+                },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    layout: { padding: { top: 30, bottom: 20, left: 20, right: 20 } },
+                    plugins: {
+                        legend: { display: false }, tooltip: { enabled: false },
+                        datalabels: {
+                            align: (ctx) => (ctx.dataIndex===1||ctx.dataIndex===3) ? 'end' : 'start',
+                            anchor: (ctx) => (ctx.dataIndex===1||ctx.dataIndex===3) ? 'end' : 'start',
+                            backgroundColor: '#2563eb', borderRadius: 4, color: 'white', font: { weight: 'bold', size: 11 }, padding: { top:6, bottom:6, left:10, right:10 },
+                            formatter: (value, ctx) => { const labels = ["底分形 A", "顶分形 B", "洗盘 C", "拉升 D"]; return labels[ctx.dataIndex] + "\n" + value.toFixed(2); }
+                        }
+                    },
+                    scales: { x: { display: false }, y: { display: false, padding: 20 } }
+                }
+            });
+        }
+
+        // AI
+        function triggerAI(A, B, res) {
+            const section = document.getElementById('ai-section');
+            const loading = document.getElementById('ai-loading');
+            const content = document.getElementById('ai-content');
+            
+            section.classList.remove('hidden'); section.style.display = 'block';
+            loading.classList.remove('hidden'); content.style.display = 'none';
+
+            const percentage = ((B - A) / A * 100).toFixed(2);
+            const priceDiff = (B - A).toFixed(2);
+            let trendStrength = percentage > 20 ? "强势" : (percentage > 10 ? "正常" : "弱势");
+
+            const htmlContent = `
+                <h4 class="text-homily font-bold mb-4 border-b border-white/10 pb-2">AI分析总结</h4>
+                <div class="space-y-6">
+                    <div>
+                        <div class="font-bold text-slate-300 mb-2 border-l-2 border-blue pl-2">1：波段分析</div>
+                        <ul class="space-y-1 ml-1 text-sm">
+                            <li class="text-slate-400">当前波段从 <span class="text-white font-mono">${A.toFixed(2)}</span> 上涨至 <span class="text-white font-mono">${B.toFixed(2)}</span>， 涨幅达到 <span class="text-homily font-bold">${percentage}%</span>。</li>
+                            <li class="text-slate-400">价格差为 <span class="text-white font-mono">${priceDiff}</span>， 属于 <span class="text-gold font-bold">${trendStrength}</span> 趋势。</li>
+                        </ul>
+                    </div>
+                    <div>
+                        <div class="font-bold text-slate-300 mb-2 border-l-2 border-homily pl-2">2：投资建议</div>
+                        <ul class="text-slate-400 space-y-1.5 list-disc list-inside ml-1 text-xs">
+                            <li>回调至 <span class="text-white">肯定到目标位 (${res.c1.toFixed(2)})</span> 附近可考虑建仓</li>
+                            <li>跌破 <span class="text-white">可能到目标位 (${res.c2.toFixed(2)})</span> 需谨慎观望</li>
+                            <li>拉升目标位 <span class="text-white">(${res.d1.toFixed(2)})</span> 可作为止盈参考</li>
+                            <li>牛股和妖股目标位属于极端行情预测</li>
+                        </ul>
+                    </div>
+                </div>`;
+
+            setTimeout(() => {
+                loading.classList.add('hidden');
+                content.style.display = 'block';
+                content.innerHTML = htmlContent;
+                content.style.opacity = 0;
+                let op = 0;
+                const t = setInterval(() => { 
+                    if(op >= 1) clearInterval(t); 
+                    content.style.opacity = op; 
+                    op += 0.05; 
+                }, 30);
+            }, 1000);
+        }
+    </script>
+</body>
+</html>
